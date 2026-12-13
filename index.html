@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>CS77 Price Checker — Smart Barcode & Promo Scanner</title>
+  
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Library Scanner (Html5-QRCode) & Barcode Generator (JsBarcode) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --dark: #0F172A;
+      --dark-soft: #1E293B;
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --accent: #10B981;
+      --promo: #EF4444;
+      --promo-bg: #FEF2F2;
+      --warning: #F59E0B;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 40px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface);
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, #2563EB, #06B6D4);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 16px;
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .sync-btn {
+      background: #EFF6FF;
+      color: var(--primary);
+      border: 1px solid #BFDBFE;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s;
+    }
+    .sync-btn:active { transform: scale(0.95); }
+
+    /* Camera Section (Top Position) */
+    .scanner-card {
+      background: var(--dark);
+      border-radius: var(--radius);
+      padding: 14px;
+      color: #fff;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .scanner-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 5px 10px;
+      border-radius: 99px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94A3B8;
+    }
+    .dot.active {
+      background: #10B981;
+      box-shadow: 0 0 8px #10B981;
+    }
+
+    .timer-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      background: rgba(245, 158, 11, 0.2);
+      color: #FCD34D;
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-weight: 700;
+    }
+
+    .viewport-wrapper {
+      position: relative;
+      width: 100%;
+      min-height: 210px;
+      background: #020617;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid rgba(255,255,255,0.12);
+    }
+
+    #reader {
+      width: 100%;
+    }
+    #reader video {
+      object-fit: cover !important;
+      border-radius: 12px;
+    }
+
+    .camera-off-placeholder {
+      text-align: center;
+      padding: 28px 16px;
+      color: #94A3B8;
+    }
+    .camera-off-placeholder p {
+      font-size: 13px;
+      margin-top: 8px;
+      font-weight: 600;
+    }
+
+    /* Scanner Controls */
+    .scanner-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-cam-on {
+      background: var(--accent);
+      color: #022C22;
+    }
+    .btn-cam-off {
+      background: #EF4444;
+      color: #FFFFFF;
+    }
+    .btn-torch {
+      background: var(--dark-soft);
+      color: #F8FAFC;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-torch.on {
+      background: #FACC15;
+      color: #0F172A;
+      border-color: #FACC15;
+    }
+
+    /* Manual Search Input */
+    .search-box {
+      background: var(--surface);
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+      position: relative;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      border: 2px solid var(--border);
+      border-radius: 13px;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-clear {
+      background: #F1F5F9;
+      color: var(--muted);
+      border: none;
+      border-radius: 13px;
+      padding: 0 14px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Dropdown Autocomplete */
+    .suggestions {
+      margin-top: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+    .suggestion-item {
+      padding: 10px 8px;
+      border-bottom: 1px solid #F1F5F9;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .suggestion-item:hover { background: #F8FAFC; }
+    .sug-name { font-size: 13px; font-weight: 700; }
+    .sug-meta { font-size: 11px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+    .sug-price { font-size: 13px; font-weight: 800; color: var(--primary); }
+
+    /* Product Result Card */
+    .result-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px;
+      border: 1.5px solid var(--border);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+      display: none;
+      animation: slideUp 0.22s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .promo-banner {
+      background: var(--promo-bg);
+      border: 1px solid #FECACA;
+      color: var(--promo);
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .product-name {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+
+    /* Priority Price Display */
+    .price-box {
+      background: #F8FAFC;
+      border: 1.5px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .price-box.is-promo {
+      background: linear-gradient(135deg, #FEF2F2 0%, #FFF7ED 100%);
+      border-color: #FCA5A5;
+    }
+
+    .price-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+    .price-box.is-promo .price-label { color: var(--promo); }
+
+    .normal-strike {
+      font-size: 16px;
+      font-weight: 700;
+      color: #94A3B8;
+      text-decoration: line-through;
+      margin-top: 4px;
+    }
+
+    .main-price {
+      font-size: 38px;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-top: 2px;
+    }
+    .price-box.is-promo .main-price {
+      color: var(--promo);
+    }
+
+    .promo-note {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #991B1B;
+      background: rgba(254, 202, 202, 0.45);
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    /* Meta PLU & Visual Barcode */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .meta-item {
+      background: #F8FAFC;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .meta-item span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .meta-item strong {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .barcode-visual-box {
+      text-align: center;
+      padding: 10px;
+      border: 1px dashed #CBD5E1;
+      border-radius: 12px;
+      background: #FFFFFF;
+    }
+    .barcode-visual-box svg {
+      max-width: 100%;
+      height: 54px;
+    }
+
+    /* Screen Light Booster for iOS */
+    body.screen-boost {
+      background: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-badge">CS77</div>
+        <div>
+          <div class="brand-title">Cek Harga Cepat</div>
+          <div class="brand-sub" id="dbStatus">Memuat database lokal...</div>
+        </div>
+      </div>
+      <button class="sync-btn" id="btnSync" onclick="syncFromGoogleSheets()">
+        ↻ Sync Data
+      </button>
+    </header>
+
+    <!-- Top Camera Scanner -->
+    <section class="scanner-card">
+      <div class="scanner-top-bar">
+        <div class="status-pill">
+          <span class="dot" id="camDot"></span>
+          <span id="camStatusText">Kamera Nonaktif</span>
+        </div>
+        <div class="timer-badge" id="timerBadge">Auto-Off: 10d</div>
+      </div>
+
+      <div class="viewport-wrapper">
+        <div id="reader"></div>
+        <div class="camera-off-placeholder" id="camPlaceholder">
+          <svg width="40" height="40" fill="none" stroke="#64748B" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          <p>Tekan tombol <b>Kamera ON</b> untuk memindai Barcode / QR</p>
+        </div>
+      </div>
+
+      <div class="scanner-controls">
+        <button class="btn btn-cam-on" id="btnToggleCam" onclick="toggleCamera()">
+          📷 Kamera ON
+        </button>
+        <button class="btn btn-torch" id="btnTorch" onclick="toggleTorch()">
+          🔦 Lampu Flash
+        </button>
+      </div>
+    </section>
+
+    <!-- Manual Search -->
+    <section class="search-box">
+      <div class="input-row">
+        <input 
+          type="text" 
+          id="manualInput" 
+          class="search-input" 
+          placeholder="Ketik Barcode, PLU, atau Nama Barang..." 
+          autocomplete="off"
+        />
+        <button class="btn-clear" onclick="clearSearch()">✕</button>
+      </div>
+      <div class="suggestions" id="suggestionsList"></div>
+    </section>
+
+    <!-- Product Detail & Priority Price Card -->
+    <section class="result-card" id="resultCard">
+      <div class="promo-banner" id="promoBanner" style="display:none;">
+        <span id="promoTitle">🔥 PROMO SPESIAL</span>
+        <span id="promoDiscountBadge">HEMAT Rp 0</span>
+      </div>
+
+      <div class="product-name" id="resName">NAMA PRODUK</div>
+
+      <div class="price-box" id="priceBox">
+        <div class="price-label" id="priceLabel">HARGA JUAL</div>
+        <div class="normal-strike" id="resNormalStrike" style="display:none;">Rp 0</div>
+        <div class="main-price" id="resMainPrice">Rp 0</div>
+        <div class="promo-note" id="resPromoNote" style="display:none;"></div>
+      </div>
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span>KODE PLU</span>
+          <strong id="resPlu">-</strong>
+        </div>
+        <div class="meta-item">
+          <span>KODE BARCODE</span>
+          <strong id="resBarcode">-</strong>
+        </div>
+      </div>
+
+      <div class="barcode-visual-box">
+        <svg id="barcodeSvg"></svg>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI URL GOOGLE APPS SCRIPT (Ganti dengan URL Web App GAS Anda)
+    // =========================================================================
+    const GAS_API_URL = "PASTE_URL_WEB_APP_GAS_ANDA_DISINI";
+
+    // Data sampel bawaan (dari sheet master data & Promo) agar langsung jalan saat dites
+    const SAMPLE_MASTER = [
+      { plu: "10110222", descp: "PSM GULA PREMIUM 1KG", barcode: "8997013630015", price1: 17500, disc1: 0 },
+      { plu: "10110164", descp: "KONGBAP CHIA SEED QUINOA 150G", barcode: "8993500261021", price1: 15000, disc1: 2100 },
+      { plu: "10120125", descp: "SIIP MINYAK GORENG POUCH 900ML", barcode: "8993496107532", price1: 19500, disc1: 0 },
+      { plu: "20310117", descp: "MONTISS FACIAL TISSUE 200S 2IN1", barcode: "8993163502059", price1: 19500, disc1: 0 },
+      { plu: "11020225", descp: "ABC ES KOPI GULA AREN 6S 132G", barcode: "8991002111097", price1: 10900, disc1: 0 },
+      { plu: "6012016",  descp: "BREAD-A BOMBOLONI", barcode: "88808994", price1: 10000, disc1: 0 }
+    ];
+
+    const SAMPLE_PROMO = [
+      {
+        kode_modul: "101",
+        nama_promo: "PROMO MONTIS",
+        tgl_awal: "2026-12-07",
+        tgl_akhir: "2026-12-30",
+        jam_berlaku: "00:00:01 - 23:59:59",
+        plu: "20310117",
+        barcode: "8993163502059",
+        harga_jual: 19500,
+        harga_promo: 16500,
+        potongan: 3000,
+        min_rp: 0,
+        khusus_member: "Tidak",
+        mekanisme: "Potongan Harga Item"
+      },
+      {
+        kode_modul: "101",
+        nama_promo: "INSTORE PT. FASTRATA BUANA",
+        tgl_awal: "2026-12-01",
+        tgl_akhir: "2026-12-30",
+        jam_berlaku: "00:00:01 - 23:59:59",
+        plu: "11020225",
+        barcode: "8991002111097",
+        harga_jual: 10900,
+        harga_promo: 9400,
+        potongan: 1500,
+        min_rp: 0,
+        khusus_member: "Tidak",
+        mekanisme: "Potongan Harga Item"
+      },
+      {
+        kode_modul: "103",
+        nama_promo: "PROMO MAILER TEBUS MURAH",
+        tgl_awal: "2026-12-01",
+        tgl_akhir: "2026-12-30",
+        jam_berlaku: "00:00:01 - 23:59:59",
+        plu: "10120125",
+        barcode: "8993496107532",
+        harga_jual: 19500,
+        harga_promo: 19000,
+        potongan: 500,
+        min_rp: 50000,
+        khusus_member: "Tidak",
+        mekanisme: "Tebus Murah | Min. Belanja Rp 50.000"
+      }
+    ];
+
+    let masterDB = [];
+    let promoDB = [];
+    let html5QrCode = null;
+    let isCameraOn = false;
+    let isTorchOn = false;
+    let idleSeconds = 10;
+    let idleInterval = null;
+
+    // Format Rupiah
+    const formatRp = (num) => "Rp " + Number(num || 0).toLocaleString("id-ID");
+
+    // Inisialisasi Data
+    window.addEventListener("DOMContentLoaded", () => {
+      const cachedMaster = localStorage.getItem("cs77_master");
+      const cachedPromo = localStorage.getItem("cs77_promo");
+
+      masterDB = cachedMaster ? JSON.parse(cachedMaster) : SAMPLE_MASTER;
+      promoDB = cachedPromo ? JSON.parse(cachedPromo) : SAMPLE_PROMO;
+
+      updateDbStatus();
+      if (GAS_API_URL.startsWith("http")) {
+        syncFromGoogleSheets(true);
+      }
+    });
+
+    function updateDbStatus() {
+      document.getElementById("dbStatus").textContent = 
+        `${masterDB.length.toLocaleString("id-ID")} Produk • ${promoDB.length} Promo`;
+    }
+
+    async function syncFromGoogleSheets(silent = false) {
+      if (!GAS_API_URL.startsWith("http")) {
+        if (!silent) alert("Masukkan URL Web App Google Apps Script di konfigurasi kode terlebih dahulu.");
+        return;
+      }
+      const btn = document.getElementById("btnSync");
+      btn.textContent = "⏳ Syncing...";
+      try {
+        const res = await fetch(GAS_API_URL);
+        const data = await res.json();
+        if (data.master && data.promo) {
+          // Filter item double / rusak sebelum disimpan
+          masterDB = data.master.filter(item => 
+            !String(item.descp).toLowerCase().includes("(double item")
+          );
+          promoDB = data.promo;
+          localStorage.setItem("cs77_master", JSON.stringify(masterDB));
+          localStorage.setItem("cs77_promo", JSON.stringify(promoDB));
+          updateDbStatus();
+        }
+      } catch (err) {
+        console.error("Gagal sync:", err);
+      } finally {
+        btn.textContent = "↻ Sync Data";
+      }
+    }
+
+    // =========================================================================
+    // LOGIKA KAMERA & AUTO-CLOSE 10 DETIK
+    // =========================================================================
+    async function toggleCamera() {
+      if (isCameraOn) {
+        await stopCamera();
+      } else {
+        await startCamera();
+      }
+    }
+
+    async function startCamera() {
+      try {
+        document.getElementById("camPlaceholder").style.display = "none";
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
+
+        const config = {
+          fps: 20, // Responsif tinggi
+          qrbox: { width: 260, height: 130 },
+          aspectRatio: 1.5,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true } // Native iOS/Android speed
+        };
+
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          config,
+          (decodedText) => {
+            resetIdleTimer();
+            triggerFeedback();
+            processLookup(decodedText.trim());
+          },
+          () => {}
+        );
+
+        isCameraOn = true;
+        updateCameraUI(true);
+        startIdleTimer();
+      } catch (err) {
+        document.getElementById("camPlaceholder").style.display = "block";
+        alert("Izin kamera ditolak atau perangkat tidak mendukung kamera belakang.");
+      }
+    }
+
+    async function stopCamera() {
+      clearInterval(idleInterval);
+      if (html5QrCode && isCameraOn) {
+        try {
+          if (isTorchOn) await toggleTorch(false);
+          await html5QrCode.stop();
+        } catch (e) {}
+      }
+      isCameraOn = false;
+      updateCameraUI(false);
+      document.getElementById("camPlaceholder").style.display = "block";
+    }
+
+    function updateCameraUI(active) {
+      const btn = document.getElementById("btnToggleCam");
+      const dot = document.getElementById("camDot");
+      const text = document.getElementById("camStatusText");
+
+      if (active) {
+        btn.className = "btn btn-cam-off";
+        btn.innerHTML = "⏹ Kamera OFF";
+        dot.classList.add("active");
+        text.textContent = "Kamera Aktif • Arahkan ke Barcode";
+      } else {
+        btn.className = "btn btn-cam-on";
+        btn.innerHTML = "📷 Kamera ON";
+        dot.classList.remove("active");
+        text.textContent = "Kamera Nonaktif";
+        document.getElementById("timerBadge").textContent = "Auto-Off: 10d";
+      }
+    }
+
+    function startIdleTimer() {
+      idleSeconds = 10;
+      clearInterval(idleInterval);
+      idleInterval = setInterval(() => {
+        idleSeconds--;
+        document.getElementById("timerBadge").textContent = `Auto-Off: ${idleSeconds}d`;
+        if (idleSeconds <= 0) {
+          stopCamera();
+        }
+      }, 1000);
+    }
+
+    function resetIdleTimer() {
+      idleSeconds = 10;
+      document.getElementById("timerBadge").textContent = `Auto-Off: 10d`;
+    }
+
+    // =========================================================================
+    // LOGIKA LAMPU / TORCH (ANDROID & FALLBACK IOS)
+    // =========================================================================
+    async function toggleTorch(forceState = null) {
+      const targetState = forceState !== null ? forceState : !isTorchOn;
+      const btnTorch = document.getElementById("btnTorch");
+
+      // Coba Hardware Torch (Android Chrome / Browser didukung)
+      if (html5QrCode && isCameraOn) {
+        try {
+          await html5QrCode.applyVideoConstraints({
+            advanced: [{ torch: targetState }]
+          });
+          isTorchOn = targetState;
+          btnTorch.classList.toggle("on", isTorchOn);
+          btnTorch.innerHTML = isTorchOn ? "💡 Lampu ON" : "🔦 Lampu Flash";
+          resetIdleTimer();
+          return;
+        } catch (e) {
+          // Fallback untuk Safari iOS yang membatasi Torch API Web
+        }
+      }
+
+      // Fallback Screen Light Booster untuk iOS
+      isTorchOn = targetState;
+      document.body.classList.toggle("screen-boost", isTorchOn);
+      btnTorch.classList.toggle("on", isTorchOn);
+      btnTorch.innerHTML = isTorchOn ? "☀️ Layar Terang ON" : "🔦 Lampu Flash";
+    }
+
+    // =========================================================================
+    // LOGIKA PENCARIAN & VALIDASI PROMO
+    // =========================================================================
+    const manualInput = document.getElementById("manualInput");
+    const suggestionsList = document.getElementById("suggestionsList");
+
+    manualInput.addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (!q) {
+        suggestionsList.style.display = "none";
+        return;
+      }
+
+      // Cek kecocokan persis Barcode atau PLU terlebih dahulu
+      const exact = masterDB.find(p => 
+        String(p.barcode) === q || String(p.plu) === q
+      );
+      if (exact) {
+        suggestionsList.style.display = "none";
+        renderProduct(exact);
+        return;
+      }
+
+      // Autocomplete berdasarkan nama barang / sebagian PLU / barcode
+      const matches = masterDB.filter(p =>
+        String(p.descp).toLowerCase().includes(q) ||
+        String(p.plu).includes(q) ||
+        String(p.barcode).includes(q)
+      ).slice(0, 8);
+
+      if (matches.length > 0) {
+        suggestionsList.innerHTML = matches.map(item => `
+          <div class="suggestion-item" onclick='selectSuggestion("${item.plu}")'>
+            <div>
+              <div class="sug-name">${item.descp}</div>
+              <div class="sug-meta">PLU: ${item.plu} | ${item.barcode}</div>
+            </div>
+            <div class="sug-price">${formatRp(item.price1)}</div>
+          </div>
+        `).join("");
+        suggestionsList.style.display = "block";
+      } else {
+        suggestionsList.style.display = "none";
+      }
+    });
+
+    function selectSuggestion(plu) {
+      const item = masterDB.find(p => String(p.plu) === String(plu));
+      if (item) {
+        suggestionsList.style.display = "none";
+        manualInput.value = item.descp;
+        renderProduct(item);
+      }
+    }
+
+    function processLookup(code) {
+      const item = masterDB.find(p => 
+        String(p.barcode) === code || String(p.plu) === code
+      );
+      if (item) {
+        manualInput.value = code;
+        suggestionsList.style.display = "none";
+        renderProduct(item);
+      }
+    }
+
+    function isPromoValidToday(promo) {
+      const now = new Date();
+      const todayStr = now.toISOString().split("T")[0];
+      if (promo.tgl_awal && todayStr < promo.tgl_awal) return false;
+      if (promo.tgl_akhir && todayStr > promo.tgl_akhir) return false;
+      return true;
+    }
+
+    function renderProduct(item) {
+      const card = document.getElementById("resultCard");
+      const promoBanner = document.getElementById("promoBanner");
+      const priceBox = document.getElementById("priceBox");
+      const normalStrike = document.getElementById("resNormalStrike");
+      const mainPrice = document.getElementById("resMainPrice");
+      const priceLabel = document.getElementById("priceLabel");
+      const promoNote = document.getElementById("resPromoNote");
+
+      document.getElementById("resName").textContent = item.descp;
+      document.getElementById("resPlu").textContent = item.plu;
+      document.getElementById("resBarcode").textContent = item.barcode;
+
+      // Gambar ulang barcode visual agar bisa di-scan
+      try {
+        JsBarcode("#barcodeSvg", String(item.barcode), {
+          format: "CODE128",
+          lineColor: "#0F172A",
+          width: 2,
+          height: 45,
+          displayValue: true,
+          fontSize: 12
+        });
+      } catch (e) {}
+
+      // Proteksi Harga Nol
+      const normalPrice = Number(item.price1 || 0);
+      if (normalPrice <= 0) {
+        promoBanner.style.display = "none";
+        priceBox.classList.remove("is-promo");
+        normalStrike.style.display = "none";
+        promoNote.style.display = "none";
+        priceLabel.textContent = "STATUS HARGA";
+        mainPrice.textContent = "CEK KASIR";
+        card.style.display = "block";
+        return;
+      }
+
+      // Cek apakah ada promo aktif di Sheet Promo
+      const activePromo = promoDB.find(pr =>
+        (String(pr.plu) === String(item.plu) || String(pr.barcode) === String(item.barcode)) &&
+        isPromoValidToday(pr)
+      );
+
+      // Cek diskon langsung dari master data (disc1) jika tidak ada di sheet Promo
+      const masterDisc = Number(item.disc1 || 0);
+
+      if (activePromo && Number(activePromo.harga_promo) > 0) {
+        const isConditional = String(activePromo.kode_modul) === "103" || 
+                              Number(activePromo.min_rp) > 0 || 
+                              String(activePromo.khusus_member).toLowerCase() === "ya";
+
+        promoBanner.style.display = "flex";
+        document.getElementById("promoTitle").textContent = `🔥 ${activePromo.nama_promo}`;
+        document.getElementById("promoDiscountBadge").textContent = 
+          `HEMAT ${formatRp(normalPrice - Number(activePromo.harga_promo))}`;
+
+        priceBox.classList.add("is-promo");
+        normalStrike.style.display = "block";
+        normalStrike.textContent = formatRp(normalPrice);
+        mainPrice.textContent = formatRp(activePromo.harga_promo);
+        priceLabel.textContent = isConditional ? "HARGA PROMO (SYARAT BERLAKU)" : "HARGA PROMO AKTIF";
+
+        if (isConditional || activePromo.mekanisme) {
+          promoNote.style.display = "block";
+          promoNote.textContent = `ℹ️ ${activePromo.mekanisme} (s.d. ${activePromo.tgl_akhir})`;
+        } else {
+          promoNote.style.display = "none";
+        }
+      } else if (masterDisc > 0) {
+        const finalPrice = normalPrice - masterDisc;
+        promoBanner.style.display = "flex";
+        document.getElementById("promoTitle").textContent = "🏷️ POTONGAN LANGSUNG";
+        document.getElementById("promoDiscountBadge").textContent = `HEMAT ${formatRp(masterDisc)}`;
+
+        priceBox.classList.add("is-promo");
+        normalStrike.style.display = "block";
+        normalStrike.textContent = formatRp(normalPrice);
+        mainPrice.textContent = formatRp(finalPrice);
+        priceLabel.textContent = "HARGA SETELAH DISKON";
+        promoNote.style.display = "none";
+      } else {
+        // Harga Normal
+        promoBanner.style.display = "none";
+        priceBox.classList.remove("is-promo");
+        normalStrike.style.display = "none";
+        promoNote.style.display = "none";
+        priceLabel.textContent = "HARGA NORMAL";
+        mainPrice.textContent = formatRp(normalPrice);
+      }
+
+      card.style.display = "block";
+    }
+
+    function clearSearch() {
+      manualInput.value = "";
+      suggestionsList.style.display = "none";
+      document.getElementById("resultCard").style.display = "none";
+      manualInput.focus();
+    }
+
+    function triggerFeedback() {
+      if (navigator.vibrate) navigator.vibrate(60);
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 1200;
+        gain.gain.value = 0.08;
+        osc.start();
+        setTimeout(() => osc.stop(), 90);
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
